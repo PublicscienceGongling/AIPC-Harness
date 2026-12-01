@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AIPC Harness",
+    "description": "让 DSH 实时查看 Windows 桌面，直接移动、点击、拖拽、滚轮，并向前台窗口输入文字或按组合键。操控期间在每个显示器四周显示红框，提醒用户不要碰鼠标和键盘；新会话会自动收到该能力的说明。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

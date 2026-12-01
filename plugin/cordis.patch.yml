@@ -1,0 +1,9 @@
+# dsh-screen-control 的 bundle patch：把插件挂进 DSH 配置树。
+#
+# - insert 往配置树里加一行 entry
+# - id 必须全局唯一，且与包名一致
+# - name 解析到包入口 index.js（宿主半侧）
+# - 该行不得写行尾注释
+- insert:
+    - id: dsh-screen-control
+      name: 'dsh-screen-control'

@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "AIPC Harness",
+    "description": "Lets DSH look at the live Windows desktop, move, click, drag or scroll the pointer, and type text or press key combos in the foreground window. A red input-lock frame is drawn around every monitor while DSH controls input. Every new session is told the capability exists.",
+    "detail": "docs/DETAIL.md"
+  }
+}
