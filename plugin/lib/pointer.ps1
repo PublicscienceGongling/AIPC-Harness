@@ -59,7 +59,7 @@ $MOUSEEVENTF_MIDDLEDOWN = 0x0020; $MOUSEEVENTF_MIDDLEUP = 0x0040
 $MOUSEEVENTF_WHEEL = 0x0800
 
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-$moved = $true
+$moved = $false
 $dispatched = $false
 $detail = ''
 
@@ -101,7 +101,7 @@ try {
       if (-not $HasPoint) { throw 'move requires x and y' }
       $moved = Move-Pointer $X $Y $Steps
       $dispatched = $true
-      $detail = "moved to $X,$Y"
+      $detail = if ($moved) { "moved to $X,$Y" } else { "could not move the pointer to $X,$Y" }
     }
     'click' { $button = 'left'; $count = 1 }
     'double_click' { $button = 'left'; $count = 2 }
@@ -110,14 +110,19 @@ try {
     'drag' {
       if (-not $HasPoint -or -not $HasTarget) { throw 'drag requires x, y, to_x and to_y' }
       $moved = Move-Pointer $X $Y 1
+      if (-not $moved) { throw "could not move the pointer to $X,$Y" }
       Start-Sleep -Milliseconds 60
       if (-not $DryRun) { [void][DshPointerNative]::mouse_event($MOUSEEVENTF_LEFTDOWN, 0, 0, 0, [IntPtr]::Zero) }
       Start-Sleep -Milliseconds 40
-      [void](Move-Pointer $ToX $ToY ([Math]::Max(8, $Steps * 8)))
-      if ($HoldMs -gt 0) { Start-Sleep -Milliseconds $HoldMs }
-      if (-not $DryRun) { [void][DshPointerNative]::mouse_event($MOUSEEVENTF_LEFTUP, 0, 0, 0, [IntPtr]::Zero) }
+      try {
+        $moved = Move-Pointer $ToX $ToY ([Math]::Max(8, $Steps * 8))
+        if ($HoldMs -gt 0) { Start-Sleep -Milliseconds $HoldMs }
+      } finally {
+        # Always release the button, even if the target move threw or failed.
+        if (-not $DryRun) { [void][DshPointerNative]::mouse_event($MOUSEEVENTF_LEFTUP, 0, 0, 0, [IntPtr]::Zero) }
+      }
       $dispatched = $true
-      $detail = "dragged from $X,$Y to $ToX,$ToY"
+      $detail = if ($moved) { "dragged from $X,$Y to $ToX,$ToY" } else { "drag started at $X,$Y but the pointer could not reach $ToX,$ToY" }
     }
     'scroll' {
       # One notch is 120 units; positive is away from the user (up).
@@ -134,6 +139,7 @@ try {
   if ($Action -in @('click', 'double_click', 'right_click', 'middle_click')) {
     if ($HasPoint) {
       $moved = Move-Pointer $X $Y $Steps
+      if (-not $moved) { throw "could not move the pointer to $X,$Y" }
       Start-Sleep -Milliseconds 50
     }
     Invoke-Click $button $count
