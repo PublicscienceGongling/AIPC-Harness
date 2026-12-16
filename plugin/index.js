@@ -252,6 +252,19 @@ function createPointerLock(config, paths, logger) {
 
   const alive = () => overlayHeartbeatFresh(paths.overlayPid) && processAlive(overlayPid(paths.overlayPid))
 
+  const readStatus = () => {
+    try {
+      const state = JSON.parse(readFileSync(paths.control, 'utf8'))
+      const expiresAt = Number(state.expiresAt)
+      return {
+        expiresAt: Number.isFinite(expiresAt) ? expiresAt : 0,
+        color: typeof state.color === 'string' ? state.color : '',
+      }
+    } catch {
+      return null
+    }
+  }
+
   const spawnOverlay = () => {
     lastSpawn = Date.now()
     try {
@@ -279,12 +292,12 @@ function createPointerLock(config, paths, logger) {
     alive,
     /** Whether the frame is up right now (the published deadline is in the future). */
     active() {
-      try {
-        const deadline = JSON.parse(readFileSync(paths.control, 'utf8')).expiresAt
-        return Number.isFinite(deadline) && deadline > Date.now()
-      } catch {
-        return false
-      }
+      const state = readStatus()
+      return state !== null && state.expiresAt > Date.now()
+    },
+    /** The published lock state, or null when the control file is missing or unreadable. */
+    status() {
+      return readStatus()
     },
     /** Publish a new deadline and color; a running frame picks them up within ~100 ms. */
     arm(color, lingerMs = config.lingerMs) {
@@ -342,6 +355,7 @@ async function captureOnce(config, paths, mode, settleMs) {
     '-OutDir', paths.shots,
     '-Mode', mode.kind,
     '-SettleMs', String(settleMs),
+    '-DigestBorder', String(config.borderThickness),
   ]
   if (mode.kind === 'monitor') args.push('-MonitorIndex', String(mode.index))
   if (config.drawCursor) args.push('-DrawCursor')
@@ -349,7 +363,12 @@ async function captureOnce(config, paths, mode, settleMs) {
   const bytes = await readFile(result.path)
   return {
     path: result.path,
-    digest: createHash('sha1').update(bytes).digest('hex'),
+    // Prefer the script's hash of the monitor interiors: it excludes the border
+    // band where this plugin's own overlay frame is drawn, so its pulse or
+    // expiry can never be mistaken for a desktop change.
+    digest: typeof result.digest === 'string' && result.digest.length > 0
+      ? result.digest
+      : createHash('sha1').update(bytes).digest('hex'),
     bytes: bytes.byteLength,
     width: result.width,
     height: result.height,
@@ -359,6 +378,7 @@ async function captureOnce(config, paths, mode, settleMs) {
     capturedAt: result.capturedAt,
     cursorX: result.cursorX,
     cursorY: result.cursorY,
+    cursorMarked: result.cursorMarked === true,
     monitors: result.monitors ?? [],
     foreground: result.foreground ?? { available: false },
   }
@@ -543,8 +563,17 @@ export function apply(ctx, config) {
 
       // A gray frame marks a capture in progress; red stays reserved for input control.
       const ownFrame = config.captureFrame && !lock.active()
+      const captureColor = String(config.captureColor).toLowerCase()
+      // Never recolor or shorten a red input-lock frame that another tool armed
+      // while this capture was running.
+      const armCaptureFrame = (lingerMs) => {
+        if (!ownFrame) return
+        const state = lock.status()
+        if (state !== null && state.expiresAt > Date.now() && String(state.color).toLowerCase() !== captureColor) return
+        lock.arm(config.captureColor, lingerMs)
+      }
       if (ownFrame) {
-        lock.arm(config.captureColor, config.captureWarmupMs + config.captureFrameMs)
+        armCaptureFrame(config.captureWarmupMs + config.captureFrameMs)
         await lock.ensure()
         await sleep(config.captureWarmupMs)
       }
@@ -558,11 +587,16 @@ export function apply(ctx, config) {
         await sleep(160)
         const next = await captureOnce(config, paths, mode, 0)
         if (next.digest !== frame.digest) {
+          // Only the newest frame matters; drop the superseded screenshot now
+          // instead of leaving every poll in the shots folder.
+          try { rmSync(frame.path, { force: true }) } catch { /* best effort */ }
           frame = next
           changed = true
+        } else {
+          try { rmSync(next.path, { force: true }) } catch { /* best effort */ }
         }
       }
-      if (ownFrame) lock.arm(config.captureColor, config.captureFrameMs)
+      armCaptureFrame(config.captureFrameMs)
       pruneShots(paths.shots)
 
       const image = { attachmentId: '', mediaType: 'image/png', bytes: 0, width: 0, height: 0 }
@@ -601,7 +635,7 @@ export function apply(ctx, config) {
         capturedAt: frame.capturedAt,
         cursorX: frame.cursorX,
         cursorY: frame.cursorY,
-        cursorMarked: config.drawCursor,
+        cursorMarked: frame.cursorMarked,
         changed,
         waitedMs: Date.now() - startedAt,
         pointerLockActive: lock.active(),

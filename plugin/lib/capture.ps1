@@ -8,6 +8,7 @@ param(
   [ValidateSet('all', 'primary', 'monitor')][string]$Mode = 'all',
   [int]$MonitorIndex = 0,
   [int]$SettleMs = 40,
+  [int]$DigestBorder = 0,
   [switch]$DrawCursor,
   [switch]$NoFile
 )
@@ -17,7 +18,10 @@ try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } c
 
 Add-Type -TypeDefinition @'
 using System;
+using System.Drawing;
+using System.Drawing.Imaging;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 public static class DshScreenNative {
@@ -31,8 +35,41 @@ public static class DshScreenNative {
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
     [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
+
+    /**
+     * SHA-1 over every monitor's interior pixels, using the same rectangles the
+     * overlay frame draws around. The outer `exclude` pixel band is skipped so
+     * the plugin's own red/gray frame (and its pulse) can never count as a
+     * desktop change.
+     */
+    public static string InteriorDigest(Bitmap bitmap, int[] rects, int originX, int originY, int exclude) {
+        BitmapData data = bitmap.LockBits(new Rectangle(0, 0, bitmap.Width, bitmap.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try {
+            int stride = Math.Abs(data.Stride);
+            byte[] row = new byte[stride];
+            using (SHA1 sha = SHA1.Create()) {
+                for (int i = 0; i + 3 < rects.Length; i += 4) {
+                    int x0 = Math.Max(0, rects[i] - originX + exclude);
+                    int y0 = Math.Max(0, rects[i + 1] - originY + exclude);
+                    int x1 = Math.Min(bitmap.Width, rects[i] - originX + rects[i + 2] - exclude);
+                    int y1 = Math.Min(bitmap.Height, rects[i + 1] - originY + rects[i + 3] - exclude);
+                    if (x1 <= x0 || y1 <= y0) continue;
+                    for (int y = y0; y < y1; y++) {
+                        Marshal.Copy(IntPtr.Add(data.Scan0, y * data.Stride), row, 0, stride);
+                        sha.TransformBlock(row, x0 * 4, (x1 - x0) * 4, null, 0);
+                    }
+                }
+                sha.TransformFinalBlock(new byte[0], 0, 0);
+                StringBuilder text = new StringBuilder(sha.Hash.Length * 2);
+                foreach (byte value in sha.Hash) text.Append(value.ToString("x2"));
+                return text.ToString();
+            }
+        } finally {
+            bitmap.UnlockBits(data);
+        }
+    }
 }
-'@
+'@ -ReferencedAssemblies System.Drawing
 
 # Per-monitor v2 awareness keeps reported bounds and captured pixels identical.
 $dpiMode = 'unset'
@@ -73,10 +110,12 @@ $hasCursor = [DshScreenNative]::GetCursorPos([ref]$cursor)
 $cursorX = if ($hasCursor) { $cursor.X } else { 0 }
 $cursorY = if ($hasCursor) { $cursor.Y } else { 0 }
 
+$cursorMarked = $false
 if ($DrawCursor -and $hasCursor) {
   $rx = $cursorX - $bounds.X
   $ry = $cursorY - $bounds.Y
   if ($rx -ge 0 -and $ry -ge 0 -and $rx -lt $bounds.Width -and $ry -lt $bounds.Height) {
+    $cursorMarked = $true
     $g = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
       $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
@@ -94,6 +133,26 @@ if ($DrawCursor -and $hasCursor) {
     } finally { $g.Dispose() }
   }
 }
+
+$monitors = @()
+$monitorRects = New-Object System.Collections.Generic.List[int]
+for ($i = 0; $i -lt $screens.Count; $i++) {
+  $s = $screens[$i]
+  $monitors += [ordered]@{
+    index = $i
+    name = $s.DeviceName
+    primary = ($s.Primary)
+    x = $s.Bounds.X
+    y = $s.Bounds.Y
+    width = $s.Bounds.Width
+    height = $s.Bounds.Height
+  }
+  $monitorRects.Add([int]$s.Bounds.X)
+  $monitorRects.Add([int]$s.Bounds.Y)
+  $monitorRects.Add([int]$s.Bounds.Width)
+  $monitorRects.Add([int]$s.Bounds.Height)
+}
+$digest = [DshScreenNative]::InteriorDigest($bitmap, $monitorRects.ToArray(), [int]$bounds.X, [int]$bounds.Y, [Math]::Max(0, $DigestBorder))
 
 $path = $null
 if (-not $NoFile) {
@@ -128,25 +187,13 @@ try {
   }
 } catch { }
 
-$monitors = @()
-for ($i = 0; $i -lt $screens.Count; $i++) {
-  $s = $screens[$i]
-  $monitors += [ordered]@{
-    index = $i
-    name = $s.DeviceName
-    primary = ($s.Primary)
-    x = $s.Bounds.X
-    y = $s.Bounds.Y
-    width = $s.Bounds.Width
-    height = $s.Bounds.Height
-  }
-}
-
 $result = [ordered]@{
   ok = $true
   path = $path
   mode = $Mode
   dpi = $dpiMode
+  digest = $digest
+  cursorMarked = $cursorMarked
   width = $bounds.Width
   height = $bounds.Height
   originX = $bounds.X
