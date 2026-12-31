@@ -28,7 +28,7 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("精确屏幕控制")]
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-beta.5")]
+[assembly: AssemblyInformationalVersion("2.0.0-beta.6")]
 
 namespace DshScreenControlSetup
 {

@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $root = Split-Path -Parent $here
-$plugin = Join-Path $root 'plugin'
+$plugin = $root
 $dist = Join-Path $root 'dist'
 $build = Join-Path $here '.build'
 

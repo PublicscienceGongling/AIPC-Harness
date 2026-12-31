@@ -1,9 +1,27 @@
 {
   "name": "dsh-screen-control",
-  "version": "2.0.0-beta.5",
-  "private": true,
+  "version": "2.0.0-beta.6",
   "type": "module",
-  "description": "Precise Screen Control (精确屏幕控制, beta 2.0): Windows screen viewing, UI element/window inspection, pointer/keyboard/clipboard control for DeepSeek Harness, with a settings page, one-click pause switch, thin frames and smooth input.",
+  "description": "Precise Screen Control (精确屏幕控制): Windows screenshots, UI Automation element/window inspection, and mouse/keyboard/clipboard control tools for DeepSeek Harness, with a visible control frame, pause switch and assist/confirm safety modes.",
+  "license": "MIT",
+  "author": "PublicscienceGongling",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PublicscienceGongling/AIPC-Harness.git"
+  },
+  "homepage": "https://github.com/PublicscienceGongling/AIPC-Harness#readme",
+  "bugs": {
+    "url": "https://github.com/PublicscienceGongling/AIPC-Harness/issues"
+  },
+  "keywords": [
+    "dsh-plugin",
+    "deepseek-harness",
+    "windows",
+    "computer-use",
+    "screen-capture",
+    "ui-automation",
+    "mouse-keyboard"
+  ],
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
@@ -21,6 +39,9 @@
     "README.md",
     "ui-routes.js"
   ],
+  "engines": {
+    "dsh": "^0.4.0-rc.1"
+  },
   "peerDependencies": {
     "@deepseek-ai/dsh-attachment": "*",
     "@deepseek-ai/dsh-llm": "*",
