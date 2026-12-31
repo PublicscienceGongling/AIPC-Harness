@@ -1,6 +1,6 @@
 # AIPC Harness · 屏幕、UI 元素与键鼠控制插件
 
-包名仍是 `dsh-screen-control`，对外品牌名是 AIPC Harness。当前版本 **2.0.0-beta.2（beta 2.0）**。
+包名仍是 `dsh-screen-control`，对外品牌名是 AIPC Harness。当前版本 **2.0.0-beta.3（beta 2.0）**。
 
 让 DeepSeek Harness（DSH）在 Windows 上「看得见、找得到、动得了」：截屏与 UI 元素/窗口读取、鼠标与键盘控制、剪贴板输入。操控期间在每个显示器四周画一圈细红框（截屏用灰框，且框不会出现在截图里）；每个新会话自动广播能力说明；按 **Ctrl+Alt+F12** 或在输入框工具行一键「AIPC 控制」可暂停/恢复；设置页在 **设置 → AIPC Harness**。
 
@@ -43,7 +43,8 @@ size="2560x1600" image="1600x1000" origin="0,0" multiply_by=1.6
 ## 一键开关与设置页
 
 - 输入框工具行有「AIPC 控制」胶囊：点一下暂停 AI 的键鼠控制，再点恢复（与 Ctrl+Alt+F12 同一状态）；暂停时 `mouse_control` / `keyboard_input` 返回 `blocked: true, reason: "paused-by-user"`。
-- **设置 → AIPC Harness**：选择模式（直控 / 协同 / 确认）、红框粗细与停留、协同模式的空闲阈值与等待上限、确认超时、截图长边、悬停/按持/键入节奏；可暂停/恢复；可「检查更新」（读取 GitHub Releases 并比较版本）。
+- 侧栏新增「**AIPC Harness**」行（与「桌面控制」并列），点击直接打开设置页；也可在 **设置 → AIPC Harness** 找到。
+- 设置页：选择模式（直控 / 协同 / 确认）、红框粗细与停留、协同模式的空闲阈值与等待上限、确认超时、截图长边、悬停/按持/键入节奏；可暂停/恢复；可「检查更新」（读取 GitHub Releases 并比较版本）。
 - 设置保存在 `$DSH_HOME/aipc-harness.settings.json`（默认 `%USERPROFILE%\.dsh\aipc-harness.settings.json`），覆盖 `cordis.patch.yml` 的默认值；红框粗细修改后红框进程自动重启应用。
 - 确认模式的确认窗不抢键盘焦点（`WS_EX_NOACTIVATE`）。
 

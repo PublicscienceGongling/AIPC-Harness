@@ -1,6 +1,6 @@
 {
   "name": "dsh-screen-control",
-  "version": "2.0.0-beta.2",
+  "version": "2.0.0-beta.3",
   "private": true,
   "type": "module",
   "description": "AIPC Harness (beta 2.0): Windows screen viewing, UI element/window inspection, pointer/keyboard/clipboard control for DeepSeek Harness, with a settings page, one-click pause switch, thin frames and smooth input.",

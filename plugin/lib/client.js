@@ -20,6 +20,9 @@ window.__ModuleLoader__.load({
     var STYLE_ID = PACKAGE_ID + "-ui-styles";
     var RELEASES_URL = "https://github.com/PublicscienceGongling/AIPC-Harness/releases";
     var inject = ["slots"];
+    var SIDEBAR_PANEL_SLOT = "sidebar.panellist";
+    var MAIN_SLOT = "main";
+    var MAIN_PANEL_ID = "aipc-harness";
     var isZh = true;
     try {
       var lang = (typeof navigator !== "undefined" && navigator && navigator.language) || "zh";
@@ -133,6 +136,7 @@ window.__ModuleLoader__.load({
       ".aipc-pill[data-on='1'] .aipc-dot{background:var(--dsw-alias-state-success-primary);",
       "box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-state-success-primary) 22%,transparent)}",
       ".aipc-pill[data-on='0'] .aipc-dot{background:var(--dsw-alias-state-warn-primary)}",
+      ".aipc-main{padding:20px 24px 48px;overflow:auto;height:100%}",
       ".aipc-set{display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.55;color:var(--dsw-alias-label-primary)}",
       ".aipc-set h2{font-size:16px;margin:0 0 4px}",
       ".aipc-card{border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}",
@@ -413,6 +417,53 @@ window.__ModuleLoader__.load({
       );
     }
 
+    function PanelIcon(props) {
+      var size = props !== null && props !== undefined && typeof props.size === "number" ? props.size : 16;
+      return React.createElement(
+        "svg",
+        { xmlns: "http://www.w3.org/2000/svg", viewBox: "0 0 16 16", width: size, height: size, fill: "currentColor", "aria-hidden": "true", focusable: "false" },
+        React.createElement("path", {
+          fillRule: "evenodd",
+          clipRule: "evenodd",
+          d: "M2 2.5h12c.55 0 1 .45 1 1v7c0 .55-.45 1-1 1H8.8v1.3h2.2c.33 0 .6.27.6.6s-.27.6-.6.6H5c-.33 0-.6-.27-.6-.6s.27-.6.6-.6h2.2V9.5H2c-.55 0-1-.45-1-1v-7c0-.55.45-1 1-1Zm.8 1.8v6.4h10.4V4.3H2.8Z",
+        }),
+        React.createElement("path", { d: "M5.4 6.2l4.1 1.55-1.55.55-.55 1.55z" }),
+      );
+    }
+
+    function ControlPanelPage() {
+      return React.createElement("div", { className: "aipc-main" }, React.createElement(SettingsPage, null));
+    }
+
+    /** Sidebar row + main page, like the other desktop-control entry. */
+    function registerControlPanel(ctx) {
+      try {
+        ctx.slots.inject(SIDEBAR_PANEL_SLOT, function () {
+          return ctx.slots.register(
+            {
+              name: SIDEBAR_PANEL_SLOT,
+              id: MAIN_PANEL_ID,
+              order: 72,
+              label: function () { return "AIPC Harness"; },
+            },
+            PanelIcon,
+          );
+        });
+      } catch (error) {
+        try { console.error("[" + PACKAGE_ID + "] sidebar panel registration failed:", error); } catch (ignored) { /* nothing */ }
+      }
+      try {
+        ctx.slots.inject(MAIN_SLOT, function () {
+          return ctx.slots.register(
+            { name: MAIN_SLOT, key: MAIN_PANEL_ID },
+            ControlPanelPage,
+          );
+        });
+      } catch (error) {
+        try { console.error("[" + PACKAGE_ID + "] main panel registration failed:", error); } catch (ignored) { /* nothing */ }
+      }
+    }
+
     function registerPill(ctx) {
       try {
         ctx.slots.inject("conversation.input.left", function () {
@@ -452,13 +503,14 @@ window.__ModuleLoader__.load({
 
     function apply(ctx) {
       installStyles();
+      registerControlPanel(ctx);
       registerPill(ctx);
       registerSettings(ctx);
     }
 
     exports.apply = apply;
     exports.inject = inject;
-    exports.__internals = { COPY: COPY, apiUrl: apiUrl, ControlPill: ControlPill, SettingsPage: SettingsPage };
+    exports.__internals = { COPY: COPY, apiUrl: apiUrl, ControlPill: ControlPill, SettingsPage: SettingsPage, ControlPanelPage: ControlPanelPage };
     return module.exports;
   },
 });

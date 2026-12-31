@@ -2,9 +2,9 @@
 
 让 DeepSeek Harness（DSH）在 Windows 上「看得见、找得到、动得了」：截屏、读取 UI 元素与窗口、控制鼠标与键盘、读写剪贴板。
 
-> 红框＝DSH 正在控制输入；灰框＝DSH 正在看屏幕。框很细、不闪烁、不抢焦点，也不会出现在截图里。按 Ctrl+Alt+F12 或在输入框工具行一键「AIPC 控制」可暂停/恢复；设置页在 设置 → AIPC Harness。
+> 红框＝DSH 正在控制输入；灰框＝DSH 正在看屏幕。框很细、不闪烁、不抢焦点，也不会出现在截图里。按 Ctrl+Alt+F12 或在输入框工具行一键「AIPC 控制」可暂停/恢复；左侧栏有「AIPC Harness」行（也可在 设置 → AIPC Harness 找到设置页）。
 
-当前版本：**2.0.0-beta.2（beta 2.0）**。本项目是 AIPC Harness 开源实现（插件包名 `dsh-screen-control`），以 DSH 插件（bundle）形式发布。
+当前版本：**2.0.0-beta.3（beta 2.0）**。本项目是 AIPC Harness 开源实现（插件包名 `dsh-screen-control`），以 DSH 插件（bundle）形式发布。
 
 ## 功能
 
