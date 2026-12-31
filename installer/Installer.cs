@@ -28,7 +28,7 @@ using Microsoft.Win32;
 [assembly: AssemblyCompany("AIPC Harness")]
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-beta.1")]
+[assembly: AssemblyInformationalVersion("2.0.0-beta.2")]
 
 namespace DshScreenControlSetup
 {
@@ -54,6 +54,8 @@ namespace DshScreenControlSetup
             new string[] { "p14", "lib\\windows.ps1" },
             new string[] { "p15", "lib\\ui.ps1" },
             new string[] { "p16", "lib\\confirm.ps1" },
+            new string[] { "p17", "ui-routes.js" },
+            new string[] { "p18", "lib\\client.js" },
         };
 
         /** Read one embedded resource as UTF-8 text; null when the payload lacks it. */

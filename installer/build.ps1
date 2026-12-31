@@ -32,7 +32,9 @@ $files = @(
   'docs\preview.svg',
   'lib\windows.ps1',
   'lib\ui.ps1',
-  'lib\confirm.ps1'
+  'lib\confirm.ps1',
+  'ui-routes.js',
+  'lib\client.js'
 )
 
 foreach ($relative in $files) {

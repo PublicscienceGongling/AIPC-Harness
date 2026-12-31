@@ -1,8 +1,8 @@
 # AIPC Harness · 屏幕、UI 元素与键鼠控制插件
 
-包名仍是 `dsh-screen-control`，对外品牌名是 AIPC Harness。当前版本 **2.0.0-beta.1（beta 2.0）**。
+包名仍是 `dsh-screen-control`，对外品牌名是 AIPC Harness。当前版本 **2.0.0-beta.2（beta 2.0）**。
 
-让 DeepSeek Harness（DSH）在 Windows 上「看得见、找得到、动得了」：截屏与 UI 元素/窗口读取、鼠标与键盘控制、剪贴板输入。操控期间在每个显示器四周画一圈细红框（截屏用灰框，且框不会出现在截图里）；每个新会话自动广播能力说明；按 **Ctrl+Alt+F12** 可随时暂停/恢复 AI 控制。
+让 DeepSeek Harness（DSH）在 Windows 上「看得见、找得到、动得了」：截屏与 UI 元素/窗口读取、鼠标与键盘控制、剪贴板输入。操控期间在每个显示器四周画一圈细红框（截屏用灰框，且框不会出现在截图里）；每个新会话自动广播能力说明；按 **Ctrl+Alt+F12** 或在输入框工具行一键「AIPC 控制」可暂停/恢复；设置页在 **设置 → AIPC Harness**。
 
 ## 工具
 
@@ -39,6 +39,13 @@ size="2560x1600" image="1600x1000" origin="0,0" multiply_by=1.6
 - `direct`：立即执行（原行为）。
 - `assist`（默认）：动作前等待用户空闲 `userIdleMs`（默认 800ms，最多等 `userWaitMs`=2s）；用户仍在操作则返回 `blocked: true, reason: "user-active"`。
 - `confirm`：每个动作先弹窗确认（默认 10 秒超时即拒绝）。
+
+## 一键开关与设置页
+
+- 输入框工具行有「AIPC 控制」胶囊：点一下暂停 AI 的键鼠控制，再点恢复（与 Ctrl+Alt+F12 同一状态）；暂停时 `mouse_control` / `keyboard_input` 返回 `blocked: true, reason: "paused-by-user"`。
+- **设置 → AIPC Harness**：选择模式（直控 / 协同 / 确认）、红框粗细与停留、协同模式的空闲阈值与等待上限、确认超时、截图长边、悬停/按持/键入节奏；可暂停/恢复；可「检查更新」（读取 GitHub Releases 并比较版本）。
+- 设置保存在 `$DSH_HOME/aipc-harness.settings.json`（默认 `%USERPROFILE%\.dsh\aipc-harness.settings.json`），覆盖 `cordis.patch.yml` 的默认值；红框粗细修改后红框进程自动重启应用。
+- 确认模式的确认窗不抢键盘焦点（`WS_EX_NOACTIVATE`）。
 
 ## 安装
 
@@ -88,6 +95,8 @@ size="2560x1600" image="1600x1000" origin="0,0" multiply_by=1.6
 
 ```
 index.js              宿主插件：6 个工具、Config、红框/暂停/广播
+ui-routes.js          设置/暂停/检查更新的 HTTP 路由与设置持久化
+lib/client.js         客户端半：输入框胶囊开关 + 设置页
 lib/capture.ps1       截屏（缩放/裁剪/网格/编号/差异）
 lib/pointer.ps1       鼠标动作（自然移动/悬停/修饰键/滚轮/暂停/空闲门控）
 lib/keyboard.ps1      键盘、剪贴板、输入节奏、前台校验

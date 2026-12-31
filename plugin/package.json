@@ -1,12 +1,13 @@
 {
   "name": "dsh-screen-control",
-  "version": "2.0.0-beta.1",
+  "version": "2.0.0-beta.2",
   "private": true,
   "type": "module",
-  "description": "AIPC Harness (beta 2.0): Windows screen viewing, UI element/window inspection, pointer and keyboard control for DeepSeek Harness, with thin non-flickering frames and smooth input.",
+  "description": "AIPC Harness (beta 2.0): Windows screen viewing, UI element/window inspection, pointer/keyboard/clipboard control for DeepSeek Harness, with a settings page, one-click pause switch, thin frames and smooth input.",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./lib/client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -17,7 +18,8 @@
     "locale/*.json",
     "docs",
     "icon.svg",
-    "README.md"
+    "README.md",
+    "ui-routes.js"
   ],
   "peerDependencies": {
     "@deepseek-ai/dsh-attachment": "*",
@@ -42,6 +44,9 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
     }
   }
 }

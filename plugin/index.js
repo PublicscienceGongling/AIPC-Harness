@@ -20,6 +20,7 @@ import { defineTool } from '@deepseek-ai/dsh-tools'
 import { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import z from '@deepseek-ai/schemastery'
+import { registerUiRoutes, readRuntimeSettings } from './ui-routes.js'
 
 const HERE = fileURLToPath(new URL('.', import.meta.url))
 const OVERLAY_SCRIPT = join(HERE, 'lib', 'overlay.ps1')
@@ -598,6 +599,9 @@ export function apply(ctx, config) {
   }
 
   const paths = resolveStateDir()
+  const settingsHome = String(process.env.DSH_HOME ?? '').trim() === '' ? join(homedir(), '.dsh') : String(process.env.DSH_HOME).trim()
+  const settingsFile = join(settingsHome, 'aipc-harness.settings.json')
+  Object.assign(config, readRuntimeSettings(settingsFile))
   const lock = createPointerLock(config, paths, ctx.logger)
   // Warm the overlay (hidden) so the first action does not wait for PowerShell, and so the pause hotkey works.
   void lock.ensure().catch(() => {})
@@ -1825,6 +1829,8 @@ export function apply(ctx, config) {
       release()
     }
   }, 'screen-control.tools')
+
+  registerUiRoutes(ctx, config, paths, settingsFile, HERE, ctx.logger)
 
   ctx.inject(['systemPrompt'], (promptCtx) => {
     if (processState.promptOwner !== 0) return
