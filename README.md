@@ -1,10 +1,12 @@
 # 精确屏幕控制（Precise Screen Control）
 
+> **更名说明**：本产品原名 **AIPC Harness**，自 **2.0.0-beta.5** 起更名为 **精确屏幕控制（Precise Screen Control）**。npm 包名 `dsh-screen-control`、插件 id、设置页路由 `/aipc-harness/*`、设置文件 `aipc-harness.settings.json` 及 GitHub 仓库地址均保持不变，已有安装无需迁移。
+
 让 DeepSeek Harness（DSH）在 Windows 上「看得见、找得到、动得了」：截屏、读取 UI 元素与窗口、控制鼠标与键盘、读写剪贴板。
 
 > 红框＝DSH 正在控制输入；灰框＝DSH 正在看屏幕。框很细、不闪烁、不抢焦点，也不会出现在截图里。按 Ctrl+Alt+F12 或在输入框工具行一键「精确屏幕控制」可暂停/恢复；左侧栏有「精确屏幕控制」行（也可在 设置 → 精确屏幕控制 找到设置页）。
 
-当前版本：**2.0.0-beta.5（beta 2.0）**。本项目是 精确屏幕控制 开源实现（插件包名 `dsh-screen-control`），以 DSH 插件（bundle）形式发布。
+当前版本：**2.0.0-beta.5（beta 2.0）**。本项目是「精确屏幕控制」（Precise Screen Control）的开源实现（插件包名 `dsh-screen-control`），以 DSH 插件（bundle）形式发布。
 
 ## 功能
 
