@@ -1,6 +1,6 @@
 # AIPC Harness · 屏幕、UI 元素与键鼠控制插件
 
-包名仍是 `dsh-screen-control`，对外品牌名是 AIPC Harness。当前版本 **2.0.0-beta.3（beta 2.0）**。
+包名仍是 `dsh-screen-control`，对外品牌名是 AIPC Harness。当前版本 **2.0.0-beta.4（beta 2.0）**。
 
 让 DeepSeek Harness（DSH）在 Windows 上「看得见、找得到、动得了」：截屏与 UI 元素/窗口读取、鼠标与键盘控制、剪贴板输入。操控期间在每个显示器四周画一圈细红框（截屏用灰框，且框不会出现在截图里）；每个新会话自动广播能力说明；按 **Ctrl+Alt+F12** 或在输入框工具行一键「AIPC 控制」可暂停/恢复；设置页在 **设置 → AIPC Harness**。
 
@@ -47,6 +47,10 @@ size="2560x1600" image="1600x1000" origin="0,0" multiply_by=1.6
 - 设置页：选择模式（直控 / 协同 / 确认）、红框粗细与停留、协同模式的空闲阈值与等待上限、确认超时、截图长边、悬停/按持/键入节奏；可暂停/恢复；可「检查更新」（读取 GitHub Releases 并比较版本）。
 - 设置保存在 `$DSH_HOME/aipc-harness.settings.json`（默认 `%USERPROFILE%\.dsh\aipc-harness.settings.json`），覆盖 `cordis.patch.yml` 的默认值；红框粗细修改后红框进程自动重启应用。
 - 确认模式的确认窗不抢键盘焦点（`WS_EX_NOACTIVATE`）。
+
+## 键入与输入法
+
+`keyboard_input` / `input_text` 的 `type` 在 `method="auto"`（默认）下：纯中文短文本走 Unicode 模拟键入；含 ASCII 字符（字母、数字、URL 等）或超过粘贴阈值的文本自动走剪贴板粘贴，避免系统中文输入法把字母吃成候选词。`clear` 会先全选删除再输入。需要强制逐字键入时可传 `method="unicode"`（若系统在中文输入法状态，建议先自行切到英文）。
 
 ## 安装
 

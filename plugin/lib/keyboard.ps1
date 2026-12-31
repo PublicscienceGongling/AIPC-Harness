@@ -191,7 +191,8 @@ try {
       }
       'type' {
         if ($Text.Length -eq 0) { throw 'type requires non-empty text' }
-        $useClipboard = ($Method -eq 'clipboard') -or ($Method -eq 'auto' -and $Text.Length -gt $PasteThreshold)
+        $hasAscii = ($Text -match '[\x20-\x7E]')
+        $useClipboard = ($Method -eq 'clipboard') -or ($Method -eq 'auto' -and ($Text.Length -gt $PasteThreshold -or $hasAscii))
         if ($useClipboard) {
           $oldClip = $null
           if ($RestoreClipboard) { try { $oldClip = Get-Clipboard -Raw -ErrorAction Stop } catch { $oldClip = $null } }
