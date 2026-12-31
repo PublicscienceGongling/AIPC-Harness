@@ -61,6 +61,7 @@ size="2560x1600" image="1600x1000" origin="0,0" multiply_by=1.6
 | `borderThickness` | 3 | 红/灰框粗细（1–40） |
 | `pulseMs` | 0 | 0=常亮（推荐） |
 | `lingerMs` | 1200 | 动作后红框停留 |
+| `overlayLifetimeMs` | 14400000 | 隐藏红框进程存活时长（保持暂停热键可用） |
 | `captureFrame` / `captureColor` / `captureFrameMs` | true / #8a8a8a / 900 | 截屏灰框 |
 | `captureMaxEdge` | 1600 | 截图长边上限（0=不缩放） |
 | `drawCursor` / `drawGrid` | true / false | 准星与 0-1000 网格 |

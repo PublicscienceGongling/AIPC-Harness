@@ -89,7 +89,7 @@ export const Config = z.object({
     .description('Wait for the gray frame to be painted before capturing.'),
   lingerMs: z.natural().min(200).max(60000).default(1200)
     .description('How long the red frame stays after the last input action.'),
-  overlayLifetimeMs: z.natural().min(5000).max(86400000).default(1800000)
+  overlayLifetimeMs: z.natural().min(5000).max(86400000).default(14400000)
     .description('How long the hidden frame process survives before exiting.'),
   overlayWarmupMs: z.natural().min(0).max(5000).default(400)
     .description('Wait for a freshly started frame before the first action.'),
