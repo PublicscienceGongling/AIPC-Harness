@@ -26,9 +26,9 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("AIPC Harness")]
 [assembly: AssemblyDescription("AIPC Harness: 为 DeepSeek Harness Desktop 安装屏幕实况、鼠标与键盘操控能力")]
 [assembly: AssemblyCompany("AIPC Harness")]
-[assembly: AssemblyVersion("1.1.5.0")]
-[assembly: AssemblyFileVersion("1.1.5.0")]
-[assembly: AssemblyInformationalVersion("1.1.5")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
+[assembly: AssemblyInformationalVersion("2.0.0-beta.1")]
 
 namespace DshScreenControlSetup
 {
@@ -51,6 +51,9 @@ namespace DshScreenControlSetup
             new string[] { "p11", "docs\\DETAIL.md" },
             new string[] { "p12", "docs\\DETAIL.zh.md" },
             new string[] { "p13", "docs\\preview.svg" },
+            new string[] { "p14", "lib\\windows.ps1" },
+            new string[] { "p15", "lib\\ui.ps1" },
+            new string[] { "p16", "lib\\confirm.ps1" },
         };
 
         /** Read one embedded resource as UTF-8 text; null when the payload lacks it. */
@@ -779,7 +782,7 @@ namespace DshScreenControlSetup
 
         internal MainForm()
         {
-            Text = "AIPC Harness 安装程序";
+            Text = "AIPC Harness 安装程序 (beta 2.0)";
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
             ClientSize = new Size(680, 470);

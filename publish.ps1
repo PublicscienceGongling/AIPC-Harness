@@ -5,7 +5,7 @@
 # from the signed-in account automatically.
 param(
   [string]$Repo = 'AIPC-Harness',
-  [string]$Version = '1.1.5',
+  [string]$Version = '2.0.0-beta.1',
   [switch]$Private
 )
 $ErrorActionPreference = 'Continue'

@@ -1,23 +1,19 @@
-# Red "pointer lock" frame: four click-through bars around every monitor.
-#
-# The host writes {"expiresAt":<epoch ms>} to the control file on every pointer
-# action; the frame is visible while now < expiresAt. It hides itself, and the
-# process exits after LifetimeMs of continuous hiding, so a crashed host can
-# never leave the frame on screen forever.
-#
-# It never takes focus (WS_EX_NOACTIVATE, ShowWithoutActivation) and never
-# swallows a click (WS_EX_TRANSPARENT), so the user can keep working even while
-# the frame is up.
+# Thin click-through red/gray frame around every monitor, plus a global pause hotkey.
+# Control JSON: {"expiresAt":<ms>,"color":"#rrggbb","hidden":<bool>}
+# One full-screen borderless form per monitor; its Region is exactly the four thin edges,
+# so thickness is not limited by WinForms' minimum form height.
 param(
   [Parameter(Mandatory = $true)][string]$ControlFile,
   [Parameter(Mandatory = $true)][string]$PidFile,
-  [int]$Thickness = 6,
+  [int]$Thickness = 3,
   [string]$Color = '#ff2d2d',
-  [int]$PulseMs = 520,
-  [int]$LifetimeMs = 60000
+  [int]$PulseMs = 0,
+  [int]$LifetimeMs = 60000,
+  [string]$PauseFile = ''
 )
 
 $ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding $false } catch { }
 
 Add-Type -TypeDefinition @'
 using System;
@@ -29,8 +25,6 @@ public static class DshOverlayNative {
 }
 '@
 
-# Physical pixels only: bars must line up with the monitor bounds the capture
-# and pointer scripts report.
 try {
   if (-not [DshOverlayNative]::SetProcessDpiAwarenessContext([IntPtr]-4)) {
     [void][DshOverlayNative]::SetProcessDPIAware()
@@ -45,11 +39,21 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 
-public class DshBorderBar : Form {
-    public DshBorderBar(Rectangle bounds, Color color) {
+public static class DshOverlayHotkey {
+    [DllImport("user32.dll")] public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint modifiers, uint vk);
+    [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+}
+
+public class DshBorderFrame : Form {
+    public Action OnHotkey;
+    [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr hWnd, uint affinity);
+
+    public DshBorderFrame(Rectangle bounds, int thickness, Color color) {
+        AutoScaleMode = AutoScaleMode.None;
         FormBorderStyle = FormBorderStyle.None;
         ShowInTaskbar = false;
         StartPosition = FormStartPosition.Manual;
@@ -58,6 +62,13 @@ public class DshBorderBar : Form {
         BackColor = color;
         MinimumSize = Size.Empty;
         MaximumSize = Size.Empty;
+        int t = Math.Max(1, thickness);
+        int w = bounds.Width, h = bounds.Height;
+        Region region = new Region(new Rectangle(0, 0, w, t));
+        region.Union(new Rectangle(0, h - t, w, t));
+        region.Union(new Rectangle(0, t, t, h - 2 * t));
+        region.Union(new Rectangle(w - t, t, t, h - 2 * t));
+        Region = region;
     }
     protected override bool ShowWithoutActivation { get { return true; } }
     protected override CreateParams CreateParams {
@@ -67,18 +78,22 @@ public class DshBorderBar : Form {
             return cp;
         }
     }
+    protected override void OnHandleCreated(EventArgs e) {
+        base.OnHandleCreated(e);
+        try { SetWindowDisplayAffinity(Handle, 0x00000011); } catch { }
+    }
     protected override void WndProc(ref Message m) {
-        // WM_NCHITTEST -> HTTRANSPARENT keeps the frame out of every hit test,
-        // including the corners WinForms handles itself.
         if (m.Msg == 0x0084) { m.Result = (IntPtr)(-1); return; }
+        if (m.Msg == 0x0312 && OnHotkey != null) { try { OnHotkey(); } catch { } return; }
         base.WndProc(ref m);
     }
 }
 
 public class DshBorderOverlay {
-    readonly List<DshBorderBar> bars = new List<DshBorderBar>();
+    readonly List<DshBorderFrame> frames = new List<DshBorderFrame>();
     readonly string controlFile;
     readonly string pidFile;
+    readonly string pauseFile;
     readonly int lifetimeMs;
     readonly int pulseMs;
     Color baseColor;
@@ -91,25 +106,35 @@ public class DshBorderOverlay {
     long lastBeatAt;
     bool hot;
 
-    public DshBorderOverlay(string controlFile, string pidFile, int thickness, string color, int pulseMs, int lifetimeMs) {
+    public DshBorderOverlay(string controlFile, string pidFile, int thickness, string color, int pulseMs, int lifetimeMs, string pauseFile) {
         this.controlFile = controlFile;
         this.pidFile = pidFile;
+        this.pauseFile = pauseFile;
         this.pulseMs = Math.Max(0, pulseMs);
         this.lifetimeMs = Math.Max(5000, lifetimeMs);
         colorHex = color;
         baseColor = ColorTranslator.FromHtml(color);
-        hotColor = Lighten(baseColor, 70);
-        int t = Math.Max(2, thickness);
+        hotColor = Lighten(baseColor, 40);
         foreach (Screen screen in Screen.AllScreens) {
-            Rectangle b = screen.Bounds;
-            bars.Add(new DshBorderBar(new Rectangle(b.X, b.Y, b.Width, t), baseColor));
-            bars.Add(new DshBorderBar(new Rectangle(b.X, b.Y + b.Height - t, b.Width, t), baseColor));
-            bars.Add(new DshBorderBar(new Rectangle(b.X, b.Y + t, t, b.Height - 2 * t), baseColor));
-            bars.Add(new DshBorderBar(new Rectangle(b.X + b.Width - t, b.Y + t, t, b.Height - 2 * t), baseColor));
+            DshBorderFrame frame = new DshBorderFrame(screen.Bounds, thickness, baseColor);
+            frame.OnHotkey = TogglePause;
+            frames.Add(frame);
         }
         lastVisibleAt = Now();
         timer.Interval = 100;
         timer.Tick += delegate { Tick(); };
+    }
+
+    void TogglePause() {
+        try {
+            if (pauseFile != null && pauseFile != "") {
+                if (File.Exists(pauseFile)) {
+                    File.Delete(pauseFile);
+                } else {
+                    File.WriteAllText(pauseFile, "{\"paused\":true,\"at\":" + Now() + ",\"source\":\"hotkey\"}");
+                }
+            }
+        } catch { }
     }
 
     static Color Lighten(Color c, int amount) {
@@ -127,7 +152,13 @@ public class DshBorderOverlay {
         return 0;
     }
 
-    /** The color the host last asked for, as "#rrggbb"; null when the file omits it. */
+    static bool ReadHidden(string path) {
+        try {
+            string text = File.ReadAllText(path);
+            return text.IndexOf("\"hidden\":true", StringComparison.Ordinal) >= 0;
+        } catch { return false; }
+    }
+
     static string ReadColor(string path) {
         try {
             string text = File.ReadAllText(path);
@@ -139,23 +170,28 @@ public class DshBorderOverlay {
             int value;
             if (!int.TryParse(hex.Substring(1), System.Globalization.NumberStyles.HexNumber, null, out value)) return null;
             return hex;
-        } catch { }
-        return null;
+        } catch { return null; }
     }
 
-    /** Switch the frame color in place: red for an input lock, gray for a capture. */
     void ApplyColor(string hex) {
         if (hex == null || string.Equals(hex, colorHex, StringComparison.OrdinalIgnoreCase)) return;
         try {
             Color next = ColorTranslator.FromHtml(hex);
             colorHex = hex;
             baseColor = next;
-            hotColor = Lighten(next, 70);
-            foreach (DshBorderBar bar in bars) { bar.BackColor = hot ? hotColor : baseColor; }
+            hotColor = Lighten(next, 40);
+            hot = false;
+            foreach (DshBorderFrame frame in frames) { frame.BackColor = baseColor; }
         } catch { }
     }
 
     public void Start() {
+        try {
+            IntPtr h = frames.Count > 0 ? frames[0].Handle : IntPtr.Zero;
+            if (h != IntPtr.Zero) {
+                DshOverlayHotkey.RegisterHotKey(h, 0x4C41, 0x0003, 0x7B); // Ctrl+Alt+F12
+            }
+        } catch { }
         Tick();
         timer.Start();
     }
@@ -163,30 +199,31 @@ public class DshBorderOverlay {
     void SetVisible(bool next) {
         if (next == visible) { return; }
         visible = next;
-        foreach (DshBorderBar bar in bars) {
-            if (next) { bar.Show(); bar.TopMost = true; } else { bar.Hide(); }
+        foreach (DshBorderFrame frame in frames) {
+            if (next) { frame.Show(); frame.TopMost = true; } else { frame.Hide(); }
         }
         if (next) { lastVisibleAt = Now(); }
     }
 
     void Tick() {
         long now = Now();
-        // Rewrite the pid file often enough that its mtime is a live heartbeat:
-        // the host only trusts a frame whose heartbeat is fresh, so a stale pid
-        // reused by an unrelated process can never suppress the frame.
         if (now - lastBeatAt >= 2000) {
             lastBeatAt = now;
             try { File.WriteAllText(pidFile, System.Diagnostics.Process.GetCurrentProcess().Id.ToString()); } catch { }
         }
         ApplyColor(ReadColor(controlFile));
         long expiresAt = ReadExpiry(controlFile);
-        SetVisible(expiresAt > now);
+        bool hidden = ReadHidden(controlFile);
+        SetVisible(expiresAt > now && !hidden);
         if (visible) {
             lastVisibleAt = now;
             if (pulseMs > 0 && now - lastPulseAt >= pulseMs) {
                 lastPulseAt = now;
                 hot = !hot;
-                foreach (DshBorderBar bar in bars) { bar.BackColor = hot ? hotColor : baseColor; }
+                foreach (DshBorderFrame frame in frames) { frame.BackColor = hot ? hotColor : baseColor; }
+            } else if (pulseMs <= 0 && hot) {
+                hot = false;
+                foreach (DshBorderFrame frame in frames) { frame.BackColor = baseColor; }
             }
             return;
         }
@@ -195,8 +232,12 @@ public class DshBorderOverlay {
 
     void Shutdown() {
         timer.Stop();
-        foreach (DshBorderBar bar in bars) { bar.Hide(); bar.Dispose(); }
-        bars.Clear();
+        try {
+            IntPtr h = frames.Count > 0 ? frames[0].Handle : IntPtr.Zero;
+            if (h != IntPtr.Zero) { DshOverlayHotkey.UnregisterHotKey(h, 0x4C41); }
+        } catch { }
+        foreach (DshBorderFrame frame in frames) { frame.Hide(); frame.Dispose(); }
+        frames.Clear();
         try { if (File.Exists(pidFile)) { File.Delete(pidFile); } } catch { }
         Application.ExitThread();
     }
@@ -205,7 +246,6 @@ public class DshBorderOverlay {
 
 Add-Type -TypeDefinition $code -ReferencedAssemblies System.Windows.Forms, System.Drawing
 
-# Single instance: a live pid means another frame already owns this desktop.
 if (Test-Path -LiteralPath $PidFile) {
   $existing = 0
   try { $existing = [int](Get-Content -LiteralPath $PidFile -Raw) } catch { }
@@ -215,8 +255,13 @@ if (Test-Path -LiteralPath $PidFile) {
 }
 Set-Content -LiteralPath $PidFile -Value $PID -Encoding Ascii
 
+$errFile = Join-Path $env:TEMP 'aipc-overlay-error.txt'
+try { Remove-Item -LiteralPath $errFile -Force -ErrorAction SilentlyContinue } catch { }
+[System.Windows.Forms.Application]::SetUnhandledExceptionMode([System.Windows.Forms.UnhandledExceptionMode]::CatchException)
+[System.Windows.Forms.Application]::add_ThreadException({ param($sender, $e) try { [System.IO.File]::AppendAllText($errFile, $e.Exception.ToString() + [Environment]::NewLine) } catch { } })
+
 try {
-  $overlay = New-Object DshBorderOverlay($ControlFile, $PidFile, $Thickness, $Color, $PulseMs, $LifetimeMs)
+  $overlay = New-Object DshBorderOverlay($ControlFile, $PidFile, $Thickness, $Color, $PulseMs, $LifetimeMs, $PauseFile)
   $overlay.Start()
   [System.Windows.Forms.Application]::Run()
 } finally {

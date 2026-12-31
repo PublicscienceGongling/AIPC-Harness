@@ -29,7 +29,10 @@ $files = @(
   'locale\zh.json',
   'docs\DETAIL.md',
   'docs\DETAIL.zh.md',
-  'docs\preview.svg'
+  'docs\preview.svg',
+  'lib\windows.ps1',
+  'lib\ui.ps1',
+  'lib\confirm.ps1'
 )
 
 foreach ($relative in $files) {

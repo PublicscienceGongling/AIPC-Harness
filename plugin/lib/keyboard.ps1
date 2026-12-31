@@ -1,18 +1,27 @@
-# Type text or press key combinations with SendInput, then report what was sent.
-#
-# The caller owns the red lock frame; this script only injects input.
-# `type` sends Unicode key events (no IME involved), so any character the
-# foreground window accepts as WM_CHAR arrives literally. `press` and `hold`
-# use virtual-key events for named keys and combos such as ctrl+shift+s.
+# Type text, press keys, or use the clipboard, then report what was sent as JSON.
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('type', 'press', 'hold')]
+  [ValidateSet('type', 'press', 'hold', 'key_down', 'key_up', 'clipboard_get', 'clipboard_set')]
   [string]$Action,
   [string]$Text = '',
   [string]$Keys = '',
   [int]$DurationMs = 80,
   [int]$Repeat = 1,
-  [int]$InterKeyMs = 8,
+  [int]$InterKeyMs = -1,
+  [ValidateSet('auto', 'unicode', 'clipboard')][string]$Method = 'auto',
+  [switch]$Clear,
+  [ValidateSet('none', 'enter', 'tab')][string]$Submit = 'none',
+  [int]$MinDelayMs = 25,
+  [int]$MaxDelayMs = 70,
+  [int]$KeyHoldMs = 35,
+  [int]$ComboGapMs = 20,
+  [int]$PasteThreshold = 40,
+  [switch]$RestoreClipboard,
+  [string]$PauseFile = '',
+  [int]$UserIdleMs = 0,
+  [int]$UserWaitMs = 0,
+  [string]$ExpectTitle = '',
+  [string]$ExpectProcess = '',
   [switch]$DryRun
 )
 
@@ -31,34 +40,23 @@ public static class DshKeyboardNative {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextW(IntPtr hwnd, StringBuilder text, int max);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowTextLengthW(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint pid);
+    [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO info);
+    [DllImport("kernel32.dll")] public static extern uint GetTickCount();
+    [DllImport("winmm.dll")] public static extern uint timeBeginPeriod(uint ms);
+    [DllImport("winmm.dll")] public static extern uint timeEndPeriod(uint ms);
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct INPUT {
-        public uint type;
-        public InputUnion u;
-    }
-    [StructLayout(LayoutKind.Explicit)]
-    public struct InputUnion {
+    [StructLayout(LayoutKind.Sequential)] public struct INPUT { public uint type; public InputUnion u; }
+    [StructLayout(LayoutKind.Explicit)] public struct InputUnion {
         [FieldOffset(0)] public KEYBDINPUT ki;
         [FieldOffset(0)] public MOUSEINPUT mi;
     }
-    [StructLayout(LayoutKind.Sequential)]
-    public struct KEYBDINPUT {
-        public ushort wVk;
-        public ushort wScan;
-        public uint dwFlags;
-        public uint time;
-        public IntPtr dwExtraInfo;
+    [StructLayout(LayoutKind.Sequential)] public struct KEYBDINPUT {
+        public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo;
     }
-    [StructLayout(LayoutKind.Sequential)]
-    public struct MOUSEINPUT {
-        public int dx;
-        public int dy;
-        public uint mouseData;
-        public uint dwFlags;
-        public uint time;
-        public IntPtr dwExtraInfo;
+    [StructLayout(LayoutKind.Sequential)] public struct MOUSEINPUT {
+        public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo;
     }
+    [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
 
     public const uint INPUT_KEYBOARD = 1;
     public const uint KEYEVENTF_KEYUP = 0x0002;
@@ -72,7 +70,6 @@ public static class DshKeyboardNative {
         input.u.ki.dwFlags = KEYEVENTF_UNICODE | (up ? KEYEVENTF_KEYUP : 0);
         return input;
     }
-
     public static INPUT VirtualKey(ushort vk, bool up) {
         INPUT input = new INPUT();
         input.type = INPUT_KEYBOARD;
@@ -81,10 +78,17 @@ public static class DshKeyboardNative {
         input.u.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
         return input;
     }
+    public static uint IdleMs() {
+        LASTINPUTINFO info = new LASTINPUTINFO();
+        info.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
+        if (!GetLastInputInfo(ref info)) return 0;
+        return unchecked((uint)(GetTickCount() - info.dwTime));
+    }
 }
 '@
 
-# Named keys. Anything else must be a single printable character.
+try { [void][DshKeyboardNative]::timeBeginPeriod(1) } catch { }
+
 $VirtualKeys = @{
   'backspace' = 0x08; 'tab' = 0x09; 'enter' = 0x0D; 'return' = 0x0D; 'shift' = 0x10
   'ctrl' = 0x11; 'control' = 0x11; 'alt' = 0x12; 'pause' = 0x13; 'capslock' = 0x14
@@ -108,7 +112,7 @@ function Resolve-VirtualKey([string]$name) {
     $upper = [char]::ToUpperInvariant($key[0])
     if ($VirtualKeys.ContainsKey([string]$upper)) { return [uint16]$VirtualKeys[[string]$upper] }
   }
-  throw "unknown key name '$name'; use letters, digits, F1-F24, enter/tab/esc/space/arrows or a modifier combo such as ctrl+shift+s"
+  throw "unknown key name '$name'"
 }
 
 function Send-Inputs([DshKeyboardNative+INPUT[]]$inputs) {
@@ -118,92 +122,213 @@ function Send-Inputs([DshKeyboardNative+INPUT[]]$inputs) {
   if ($sent -ne $inputs.Length) { throw "SendInput accepted $sent of $($inputs.Length) events (another process may hold the input desktop)" }
 }
 
+function Press-Key([uint16]$vk, [int]$holdMs) {
+  Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $false))
+  Start-Sleep -Milliseconds ([Math]::Max(10, $holdMs))
+  Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $true))
+}
+
+function Get-ForegroundInfo {
+  $info = @{ title = ''; process = '' }
+  try {
+    $hwnd = [DshKeyboardNative]::GetForegroundWindow()
+    if ($hwnd -ne [IntPtr]::Zero) {
+      $len = [DshKeyboardNative]::GetWindowTextLengthW($hwnd)
+      $sb = New-Object System.Text.StringBuilder([Math]::Max($len + 1, 2))
+      [void][DshKeyboardNative]::GetWindowTextW($hwnd, $sb, $sb.Capacity)
+      $info.title = $sb.ToString()
+      $procId = [uint32]0
+      [void][DshKeyboardNative]::GetWindowThreadProcessId($hwnd, [ref]$procId)
+      try { $info.process = (Get-Process -Id $procId -ErrorAction Stop).ProcessName + '.exe' } catch { }
+    }
+  } catch { }
+  return $info
+}
+
+$beforeInfo = Get-ForegroundInfo
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $charsTyped = 0
 $comboText = ''
+$blocked = $false
+$reason = ''
+$waitedMs = 0
+$clipboardText = ''
+$methodUsed = $Method
 
 try {
-  switch ($Action) {
-    'type' {
-      if ($Text.Length -eq 0) { throw 'type requires non-empty text' }
-      foreach ($char in $Text.ToCharArray()) {
-        switch ($char) {
-          "`r" { continue }
-          "`n" {
-            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x0D, $false), [DshKeyboardNative]::VirtualKey(0x0D, $true))
-            $charsTyped++
+  if (-not $DryRun -and $PauseFile -ne '' -and (Test-Path -LiteralPath $PauseFile)) {
+    $blocked = $true; $reason = 'paused-by-user'
+  }
+  if (-not $blocked -and -not $DryRun -and $UserIdleMs -gt 0) {
+    $gate = [System.Diagnostics.Stopwatch]::StartNew()
+    while ([DshKeyboardNative]::IdleMs() -lt $UserIdleMs) {
+      if ($gate.ElapsedMilliseconds -ge $UserWaitMs) { $blocked = $true; $reason = 'user-active'; break }
+      Start-Sleep -Milliseconds 40
+    }
+    $waitedMs = [int]$gate.ElapsedMilliseconds
+  }
+  if (-not $blocked -and -not $DryRun) {
+    $fgNow = Get-ForegroundInfo
+    if ($ExpectTitle -ne '' -and ($fgNow.title -notlike "*$ExpectTitle*")) {
+      $blocked = $true; $reason = 'foreground-title-mismatch'
+    } elseif ($ExpectProcess -ne '' -and $fgNow.process.ToLowerInvariant() -ne $ExpectProcess.ToLowerInvariant()) {
+      $blocked = $true; $reason = 'foreground-process-mismatch'
+    }
+  }
+
+  if ($blocked) {
+    $comboText = "blocked: $reason"
+  } else {
+    switch ($Action) {
+      'clipboard_get' {
+        $clipboardText = ''
+        try { $clipboardText = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { }
+        $comboText = "clipboard has $($clipboardText.Length) character(s)"
+      }
+      'clipboard_set' {
+        Set-Clipboard -Value $Text
+        $comboText = "clipboard set ($($Text.Length) chars)"
+      }
+      'type' {
+        if ($Text.Length -eq 0) { throw 'type requires non-empty text' }
+        $useClipboard = ($Method -eq 'clipboard') -or ($Method -eq 'auto' -and $Text.Length -gt $PasteThreshold)
+        if ($useClipboard) {
+          $oldClip = $null
+          if ($RestoreClipboard) { try { $oldClip = Get-Clipboard -Raw -ErrorAction Stop } catch { $oldClip = $null } }
+          Set-Clipboard -Value $Text
+          Start-Sleep -Milliseconds 60
+          if ($Clear) {
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x11, $false))
+            Start-Sleep -Milliseconds 20
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x41, $false), [DshKeyboardNative]::VirtualKey(0x41, $true))
+            Start-Sleep -Milliseconds 20
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x2E, $false), [DshKeyboardNative]::VirtualKey(0x2E, $true))
+            Start-Sleep -Milliseconds 30
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x11, $true))
+            Start-Sleep -Milliseconds 40
           }
-          "`t" {
-            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x09, $false), [DshKeyboardNative]::VirtualKey(0x09, $true))
-            $charsTyped++
+          Send-Inputs @([DshKeyboardNative]::VirtualKey(0x11, $false))
+          Start-Sleep -Milliseconds 20
+          Send-Inputs @([DshKeyboardNative]::VirtualKey(0x56, $false), [DshKeyboardNative]::VirtualKey(0x56, $true))
+          Start-Sleep -Milliseconds 20
+          Send-Inputs @([DshKeyboardNative]::VirtualKey(0x11, $true))
+          Start-Sleep -Milliseconds 80
+          if ($RestoreClipboard -and $oldClip -ne $null) {
+            try { Set-Clipboard -Value $oldClip } catch { }
           }
-          default {
-            $code = [uint16][char]$char
-            Send-Inputs @([DshKeyboardNative]::Unicode($code, $false), [DshKeyboardNative]::Unicode($code, $true))
-            $charsTyped++
+          $charsTyped = $Text.Length
+          $methodUsed = 'clipboard'
+          $comboText = "pasted $($Text.Length) character(s) via clipboard"
+        } else {
+          if ($Clear) {
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x11, $false))
+            Start-Sleep -Milliseconds 20
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x41, $false), [DshKeyboardNative]::VirtualKey(0x41, $true))
+            Start-Sleep -Milliseconds 20
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x2E, $false), [DshKeyboardNative]::VirtualKey(0x2E, $true))
+            Start-Sleep -Milliseconds 30
+            Send-Inputs @([DshKeyboardNative]::VirtualKey(0x11, $true))
+            Start-Sleep -Milliseconds 40
           }
+          $minD = [Math]::Max(0, [Math]::Min($MinDelayMs, $MaxDelayMs))
+          $maxD = [Math]::Max($minD, $MaxDelayMs)
+          foreach ($char in $Text.ToCharArray()) {
+            switch ($char) {
+              "`r" { continue }
+              "`n" { Press-Key 0x0D ([Math]::Max(20, $KeyHoldMs)) }
+              "`t" { Press-Key 0x09 ([Math]::Max(20, $KeyHoldMs)) }
+              default {
+                $code = [uint16][char]$char
+                Send-Inputs @([DshKeyboardNative]::Unicode($code, $false))
+                Start-Sleep -Milliseconds ([Math]::Max(10, $KeyHoldMs))
+                Send-Inputs @([DshKeyboardNative]::Unicode($code, $true))
+              }
+            }
+            $charsTyped++
+            $delay = Get-Random -Minimum ($minD + 1) -Maximum ($maxD + 1)
+            if ([char]::IsWhiteSpace($char) -or [char]::IsPunctuation($char)) { $delay += 50 }
+            Start-Sleep -Milliseconds $delay
+          }
+          $methodUsed = 'unicode'
+          $comboText = "typed $charsTyped character(s)"
         }
-        if ($InterKeyMs -gt 0) { Start-Sleep -Milliseconds $InterKeyMs }
+        if ($Submit -eq 'enter') {
+          Press-Key 0x0D ([Math]::Max(20, $KeyHoldMs))
+          Start-Sleep -Milliseconds 40
+        } elseif ($Submit -eq 'tab') {
+          Press-Key 0x09 ([Math]::Max(20, $KeyHoldMs))
+          Start-Sleep -Milliseconds 40
+        }
       }
-      $comboText = "typed $charsTyped character(s)"
-    }
-
-    'press' {
-      if ($Keys.Length -eq 0) { throw 'press requires keys, for example "ctrl+s" or "enter"' }
-      $parts = @($Keys.Split('+') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
-      if ($parts.Count -eq 0) { throw 'press requires at least one key name' }
-      $virtualKeys = @($parts | ForEach-Object { Resolve-VirtualKey $_ })
-      for ($round = 0; $round -lt [Math]::Max(1, $Repeat); $round++) {
-        $events = New-Object System.Collections.Generic.List[DshKeyboardNative+INPUT]
-        foreach ($vk in $virtualKeys) { $events.Add([DshKeyboardNative]::VirtualKey($vk, $false)) }
-        for ($i = $virtualKeys.Count - 1; $i -ge 0; $i--) { $events.Add([DshKeyboardNative]::VirtualKey($virtualKeys[$i], $true)) }
-        Send-Inputs $events.ToArray()
-        if ($round -lt $Repeat - 1) { Start-Sleep -Milliseconds 90 }
+      'press' {
+        if ($Keys.Length -eq 0) { throw 'press requires keys, for example "ctrl+s" or "enter"' }
+        $parts = @($Keys.Split('+') | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne '' })
+        if ($parts.Count -eq 0) { throw 'press requires at least one key name' }
+        $virtualKeys = @($parts | ForEach-Object { Resolve-VirtualKey $_ })
+        for ($round = 0; $round -lt [Math]::Max(1, $Repeat); $round++) {
+          foreach ($vk in $virtualKeys) {
+            Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $false))
+            Start-Sleep -Milliseconds ([Math]::Max(5, $ComboGapMs))
+          }
+          Start-Sleep -Milliseconds ([Math]::Max(15, $KeyHoldMs))
+          for ($i = $virtualKeys.Count - 1; $i -ge 0; $i--) {
+            Send-Inputs @([DshKeyboardNative]::VirtualKey($virtualKeys[$i], $true))
+            Start-Sleep -Milliseconds ([Math]::Max(5, $ComboGapMs))
+          }
+          if ($round -lt $Repeat - 1) { Start-Sleep -Milliseconds (90 + (Get-Random -Minimum 0 -Maximum 40)) }
+        }
+        $comboText = "pressed $Keys x$([Math]::Max(1, $Repeat))"
       }
-      $comboText = "pressed $Keys x$([Math]::Max(1, $Repeat))"
-    }
-
-    'hold' {
-      if ($Keys.Length -eq 0) { throw 'hold requires a key name' }
-      $vk = Resolve-VirtualKey $Keys
-      Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $false))
-      Start-Sleep -Milliseconds ([Math]::Max(10, $DurationMs))
-      Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $true))
-      $comboText = "held $Keys for $([Math]::Max(10, $DurationMs)) ms"
+      'hold' {
+        if ($Keys.Length -eq 0) { throw 'hold requires a key name' }
+        $vk = Resolve-VirtualKey $Keys
+        Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $false))
+        Start-Sleep -Milliseconds ([Math]::Max(10, $DurationMs))
+        Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $true))
+        $comboText = "held $Keys for $([Math]::Max(10, $DurationMs)) ms"
+      }
+      'key_down' {
+        if ($Keys.Length -eq 0) { throw 'key_down requires a key name' }
+        $vk = Resolve-VirtualKey $Keys
+        Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $false))
+        $comboText = "key down: $Keys"
+      }
+      'key_up' {
+        if ($Keys.Length -eq 0) { throw 'key_up requires a key name' }
+        $vk = Resolve-VirtualKey $Keys
+        Send-Inputs @([DshKeyboardNative]::VirtualKey($vk, $true))
+        $comboText = "key up: $Keys"
+      }
+      default { throw "unknown action $Action" }
     }
   }
 } catch {
+  try { [void][DshKeyboardNative]::timeEndPeriod(1) } catch { }
   $failure = [ordered]@{ ok = $false; action = $Action; error = $_.Exception.Message }
   Write-Output ($failure | ConvertTo-Json -Compress -Depth 4)
   exit 1
 }
 
 $sw.Stop()
-$foregroundTitle = ''
-$foregroundProcess = ''
-try {
-  $hwnd = [DshKeyboardNative]::GetForegroundWindow()
-  if ($hwnd -ne [IntPtr]::Zero) {
-    $len = [DshKeyboardNative]::GetWindowTextLengthW($hwnd)
-    $sb = New-Object System.Text.StringBuilder([Math]::Max($len + 1, 2))
-    [void][DshKeyboardNative]::GetWindowTextW($hwnd, $sb, $sb.Capacity)
-    $foregroundTitle = $sb.ToString()
-    $procId = [uint32]0
-    [void][DshKeyboardNative]::GetWindowThreadProcessId($hwnd, [ref]$procId)
-    try { $foregroundProcess = (Get-Process -Id $procId -ErrorAction Stop).ProcessName + '.exe' } catch { }
-  }
-} catch { }
-
+$fg = Get-ForegroundInfo
 $result = [ordered]@{
   ok = $true
   action = $Action
-  dispatched = $true
+  blocked = $blocked
+  reason = $reason
+  waitedMs = $waitedMs
+  dispatched = (-not $blocked)
   detail = $comboText
   charsTyped = $charsTyped
+  method = $methodUsed
+  clipboardText = $clipboardText
   dryRun = [bool]$DryRun
   preview = ($(if ($Action -eq 'type') { $Text } else { $Keys }))
-  foregroundTitle = $foregroundTitle
-  foregroundProcess = $foregroundProcess
+  foregroundTitle = $fg.title
+  foregroundProcess = $fg.process
+  foregroundBeforeTitle = $beforeInfo.title
+  foregroundBeforeProcess = $beforeInfo.process
   elapsedMs = $sw.ElapsedMilliseconds
 }
+try { [void][DshKeyboardNative]::timeEndPeriod(1) } catch { }
 Write-Output ($result | ConvertTo-Json -Compress -Depth 4)
