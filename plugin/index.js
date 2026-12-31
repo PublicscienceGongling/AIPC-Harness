@@ -1,5 +1,5 @@
 /**
- * AIPC Harness — screen viewing, UI/window inspection and pointer/keyboard control for DSH on Windows.
+ * 精确屏幕控制（Precise Screen Control）— screen viewing, UI/window inspection and pointer/keyboard control for DSH on Windows.
  *
  * Tools: screen_look, ui_snapshot, mouse_control, keyboard_input, list_windows, focus_window.
  * Every real input action shows a thin red frame around every monitor; a capture shows a gray frame.
@@ -41,7 +41,7 @@ const MAX_SHOTS = 120
 const MAX_CLIPBOARD = 20000
 
 const ANNOUNCE_TEXT = [
-  'AIPC Harness 已启用：屏幕查看、UI 元素与窗口、键鼠控制工具可用。',
+  '精确屏幕控制已启用：屏幕查看、UI 元素与窗口、键鼠控制工具可用。',
   '- screen_look：抓屏并返回图片、实际图片尺寸 image_width×image_height、multiply_by 与 origin。鼠标坐标可直接用图内像素（默认 space="image"），不需求换算；也可用 space="normalized"（0-1000）或 "physical"。',
   '- ui_snapshot：列出当前窗口（或全部可见窗口）的可交互元素（编号、类型、名称、物理像素矩形）；mouse_control element=N 直接点该元素中心。screen_look annotate="elements" 可在截图上标出编号。',
   '- list_windows / focus_window：列出窗口、按标题/进程/句柄聚焦；keyboard_input 支持 expect_title / expect_process 校验前台窗口。',
@@ -52,7 +52,7 @@ const ANNOUNCE_TEXT = [
 ].join('\n')
 
 const PROMPT_SECTION = [
-  'AIPC Harness provides screen, UI element, window, pointer and keyboard tools on this Windows host.',
+  'Precise Screen Control (精确屏幕控制) provides screen, UI element, window, pointer and keyboard tools on this Windows host.',
   'Use screen_look first, then act in small steps. Mouse coordinates default to pixels of the last screenshot (space="image") using the returned multiply_by/origin; space="normalized" is 0-1000 over the captured region, "physical" is virtual-screen pixels.',
   'Use ui_snapshot (or screen_look annotate="elements") to read numbered UI elements, then mouse_control element=<id> to click them. Use list_windows/focus_window to change windows and keyboard_input expect_title/expect_process to avoid typing into the wrong window.',
   'For reliable waits use wait_stable_ms or wait_for_change_ms with min_changed_ratio, or wait_for_title. Prefer keyboard_input clear=true with submit or method="clipboard" for text fields. The user can pause control with Ctrl+Alt+F12; paused or user-busy actions return blocked.',
@@ -1156,7 +1156,7 @@ export function apply(ctx, config) {
       }
 
       if (config.mode === 'confirm') {
-        const answer = await runConfirm(`AIPC Harness: allow mouse action "${action}"?`)
+        const answer = await runConfirm(`精确屏幕控制：允许执行鼠标动作「${action}」？`)
         if (!answer.allowed) return blockedMouseResult(action, answer.reason === 'denied' ? 'user-denied' : answer.reason)
       }
 
@@ -1401,7 +1401,7 @@ export function apply(ctx, config) {
         return blockedKeyboardResult(action, 'paused-by-user')
       }
       if (config.mode === 'confirm' && inputActions.includes(action)) {
-        const answer = await runConfirm(`AIPC Harness: allow keyboard action "${action}"?`)
+        const answer = await runConfirm(`精确屏幕控制：允许执行键盘动作「${action}」？`)
         if (!answer.allowed) return blockedKeyboardResult(action, answer.reason === 'denied' ? 'user-denied' : answer.reason)
       }
 

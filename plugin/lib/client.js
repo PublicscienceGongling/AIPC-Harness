@@ -1,10 +1,10 @@
 /**
- * AIPC Harness — client half (runs inside the DSH Web GUI module loader).
+ * 精确屏幕控制（Precise Screen Control）— client half (runs inside the DSH Web GUI module loader).
  *
  * Adds:
- *   1. a one-click "AIPC 控制" switch in the composer tool row (pause / resume AI input control;
+ *   1. a one-click "精确屏幕控制" switch in the composer tool row (pause / resume AI input control;
  *      the same flag the Ctrl+Alt+F12 hotkey toggles);
- *   2. a Settings → AIPC Harness section: choose direct/assist/confirm mode, frame thickness,
+ *   2. a Settings → 精确屏幕控制 section: choose direct/assist/confirm mode, frame thickness,
  *      assist timings, confirm timeout, screenshot size, check for updates, pause/resume.
  */
 window.__ModuleLoader__.load({
@@ -31,13 +31,13 @@ window.__ModuleLoader__.load({
 
     var COPY = {
       zh: {
-        pillOn: "AIPC 控制：开启",
-        pillPaused: "AIPC 控制：已暂停",
-        pillLoading: "AIPC 控制…",
-        pillError: "AIPC 控制：宿主不可达",
+        pillOn: "精确屏幕控制：开启",
+        pillPaused: "精确屏幕控制：已暂停",
+        pillLoading: "精确屏幕控制…",
+        pillError: "精确屏幕控制：宿主不可达",
         pillTitle: "一键暂停/恢复 AI 的鼠标键盘控制（与 Ctrl+Alt+F12 相同）",
-        nav: "AIPC Harness",
-        title: "AIPC Harness 桌面控制",
+        nav: "精确屏幕控制",
+        title: "精确屏幕控制",
         version: "版本",
         mode: "控制模式",
         modeDirect: "直控（立即执行，DSH 可接管输入）",
@@ -77,13 +77,13 @@ window.__ModuleLoader__.load({
         reload: "重试",
       },
       en: {
-        pillOn: "AIPC control: on",
-        pillPaused: "AIPC control: paused",
-        pillLoading: "AIPC control…",
-        pillError: "AIPC control: host unreachable",
+        pillOn: "Precise Screen Control: on",
+        pillPaused: "Precise Screen Control: paused",
+        pillLoading: "Precise Screen Control…",
+        pillError: "Precise Screen Control: host unreachable",
         pillTitle: "One-click pause/resume of AI mouse & keyboard control (same as Ctrl+Alt+F12)",
-        nav: "AIPC Harness",
-        title: "AIPC Harness desktop control",
+        nav: "Precise Screen Control",
+        title: "Precise Screen Control",
         version: "Version",
         mode: "Control mode",
         modeDirect: "Direct (act immediately; DSH may take over input)",
@@ -444,7 +444,7 @@ window.__ModuleLoader__.load({
               name: SIDEBAR_PANEL_SLOT,
               id: MAIN_PANEL_ID,
               order: 72,
-              label: function () { return "AIPC Harness"; },
+              label: function () { return "精确屏幕控制"; },
             },
             PanelIcon,
           );
@@ -472,7 +472,7 @@ window.__ModuleLoader__.load({
               name: "conversation.input.left",
               id: "aipc-harness-control",
               order: 27,
-              label: function () { return isZh ? "AIPC 控制" : "AIPC control"; },
+              label: function () { return isZh ? "精确屏幕控制" : "Precise Screen Control"; },
               inject: function (sessionId) { return { sessionId: sessionId }; },
             },
             ControlPill,

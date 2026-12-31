@@ -1,5 +1,5 @@
 /**
- * AIPC Harness — runtime settings, pause flag and UI routes (GET/POST under /aipc-harness/*).
+ * 精确屏幕控制（Precise Screen Control）— runtime settings, pause flag and UI routes (GET/POST under /aipc-harness/*).
  * Kept separate from index.js so the UI surface is easy to audit.
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'

@@ -22,13 +22,13 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("AIPC Harness 安装程序")]
-[assembly: AssemblyProduct("AIPC Harness")]
-[assembly: AssemblyDescription("AIPC Harness: 为 DeepSeek Harness Desktop 安装屏幕实况、鼠标与键盘操控能力")]
-[assembly: AssemblyCompany("AIPC Harness")]
+[assembly: AssemblyTitle("精确屏幕控制 安装程序")]
+[assembly: AssemblyProduct("精确屏幕控制")]
+[assembly: AssemblyDescription("精确屏幕控制: 为 DeepSeek Harness Desktop 安装屏幕实况、鼠标与键盘操控能力")]
+[assembly: AssemblyCompany("精确屏幕控制")]
 [assembly: AssemblyVersion("2.0.0.0")]
 [assembly: AssemblyFileVersion("2.0.0.0")]
-[assembly: AssemblyInformationalVersion("2.0.0-beta.4")]
+[assembly: AssemblyInformationalVersion("2.0.0-beta.5")]
 
 namespace DshScreenControlSetup
 {
@@ -784,7 +784,7 @@ namespace DshScreenControlSetup
 
         internal MainForm()
         {
-            Text = "AIPC Harness 安装程序 (beta 2.0)";
+            Text = "精确屏幕控制 安装程序 (beta 2.0)";
             AutoScaleMode = AutoScaleMode.Dpi;
             AutoScaleDimensions = new SizeF(96F, 96F);
             ClientSize = new Size(680, 470);
@@ -807,7 +807,7 @@ namespace DshScreenControlSetup
             Controls.Add(root);
 
             Label title = new Label();
-            title.Text = "AIPC Harness · 屏幕实况 + 鼠标键盘操控";
+            title.Text = "精确屏幕控制 · 屏幕实况 + 鼠标键盘操控";
             title.Font = new Font("Microsoft YaHei UI", 12F, FontStyle.Bold);
             title.AutoSize = true;
             title.Margin = new Padding(0, 0, 0, 10);
@@ -1098,7 +1098,7 @@ namespace DshScreenControlSetup
                     "  /force            强制重装（版本相同也移除后重装）\r\n" +
                     "  /relaunch          安装完成后重启 DSH（需先退出当前实例）\r\n" +
                     "  /no-launch         安装后不启动 DSH",
-                    "AIPC Harness 安装程序");
+                    "精确屏幕控制 安装程序");
                 return 0;
             }
 

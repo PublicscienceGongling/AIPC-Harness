@@ -1,7 +1,7 @@
 {
   "meta": {
-    "title": "AIPC Harness",
-    "description": "AIPC Harness beta 2.0：让 DSH 实时查看 Windows 桌面、读取 UI 元素与窗口、控制鼠标与键盘（默认按截图内像素定位，支持清空/粘贴输入、修饰键点击、横向滚动）。操控时显示细红框（截屏为灰框），可按 Ctrl+Alt+F12 随时暂停。新会话自动收到能力说明。",
+    "title": "精确屏幕控制",
+    "description": "精确屏幕控制（Precise Screen Control） beta 2.0：让 DSH 实时查看 Windows 桌面、读取 UI 元素与窗口、控制鼠标与键盘（默认按截图内像素定位，支持清空/粘贴输入、修饰键点击、横向滚动）。操控时显示细红框（截屏为灰框），可按 Ctrl+Alt+F12 随时暂停。新会话自动收到能力说明。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

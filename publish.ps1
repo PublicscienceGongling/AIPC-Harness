@@ -1,11 +1,11 @@
-# Publish AIPC Harness to GitHub.
+# Publish 精确屏幕控制 to GitHub.
 #
 # One-time interactive step: GitHub sign-in. Everything else (owner name in
 # README/LICENSE, git identity, repository creation, push, release) is derived
 # from the signed-in account automatically.
 param(
   [string]$Repo = 'AIPC-Harness',
-  [string]$Version = '2.0.0-beta.4',
+  [string]$Version = '2.0.0-beta.5',
   [switch]$Private
 )
 $ErrorActionPreference = 'Continue'
@@ -65,11 +65,11 @@ if (-not (Test-Path (Join-Path $root '.git'))) {
 & git diff --cached --quiet
 if ($LASTEXITCODE -ne 0) {
   $message = @"
-AIPC Harness $Version
+精确屏幕控制 $Version
 
 Screen viewing, pointer and keyboard control for DeepSeek Harness on Windows.
 
-Co-authored-by: AIPC Harness <aipc-harness@users.noreply.github.com>
+Co-authored-by: 精确屏幕控制 <aipc-harness@users.noreply.github.com>
 "@
   & git -c user.name=$login -c user.email=$email commit -m $message | Out-Null
 }
@@ -81,7 +81,7 @@ if ($LASTEXITCODE -eq 0) {
   if ($LASTEXITCODE -ne 0) { & git remote add origin "https://github.com/$login/$Repo.git" }
   & git push -u origin main
 } else {
-  & $gh repo create $Repo $visibility --source . --remote origin --push --description 'AIPC Harness - screen, pointer and keyboard control for DeepSeek Harness'
+  & $gh repo create $Repo $visibility --source . --remote origin --push --description '精确屏幕控制 - screen, pointer and keyboard control for DeepSeek Harness'
   if ($LASTEXITCODE -ne 0) { throw 'Repository creation failed.' }
 }
 
@@ -89,7 +89,7 @@ $installer = Join-Path $root "dist\setup.exe"
 if (Test-Path $installer) {
   & $gh release view "v$Version" *> $null
   if ($LASTEXITCODE -ne 0) {
-    & $gh release create "v$Version" $installer --title "AIPC Harness $Version" --notes "Windows installer (asks for administrator). See README for usage."
+    & $gh release create "v$Version" $installer --title "精确屏幕控制 $Version" --notes "Windows installer (asks for administrator). See README for usage."
   }
 }
 
